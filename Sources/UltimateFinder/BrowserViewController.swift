@@ -12,6 +12,7 @@ final class BrowserViewController: NSViewController {
     private let previewController = PreviewViewController()
     private let pathControl = NSPathControl()
     private let newFolderButton = NSButton()
+    private let goToFolderButton = NSButton()
     private let newTabButton = NSButton()
     private let splitButton = NSButton()
     private let hiddenToggle = NSButton()
@@ -109,7 +110,7 @@ final class BrowserViewController: NSViewController {
         center.addObserver(self, selector: #selector(listingOrderDidChange(_:)), name: Self.listingOrderDidChange, object: nil)
         center.addObserver(self, selector: #selector(showsHiddenFilesDidChange), name: Self.showsHiddenFilesDidChange, object: nil)
 
-        let header = NSStackView(views: [navigationControl, pathControl, viewModeControl, sortButton, foldersOnTopButton, newFolderButton, newTabButton, splitButton, hiddenToggle])
+        let header = NSStackView(views: [navigationControl, pathControl, goToFolderButton, viewModeControl, sortButton, foldersOnTopButton, newFolderButton, newTabButton, splitButton, hiddenToggle])
         header.orientation = .horizontal
         header.spacing = 8
         header.edgeInsets = NSEdgeInsets(top: 0, left: 12, bottom: 0, right: 12)
@@ -227,6 +228,8 @@ final class BrowserViewController: NSViewController {
         pathControl.setContentHuggingPriority(.defaultLow, for: .horizontal)
         pathControl.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
+        configureHeaderButton(goToFolderButton, symbol: "arrow.right.circle", tip: "Go to Folder (⇧⌘G)",
+                              action: #selector(goToFolderClicked(_:)))
         configureHeaderButton(newFolderButton, symbol: "folder.badge.plus", tip: "New Folder (⇧⌘N)",
                               action: #selector(newFolderClicked(_:)))
         configureHeaderButton(newTabButton, symbol: "plus.square.on.square", tip: "New Tab (⌘T)",
@@ -836,6 +839,51 @@ final class BrowserViewController: NSViewController {
         newTab()
     }
 
+    @objc private func goToFolderClicked(_ sender: Any?) {
+        showGoToFolder()
+    }
+
+    /// Asks for a path and shows it; a file is shown selected in its folder, as in Finder.
+    private func showGoToFolder() {
+        let base = focusedDirectory.url
+        let field = GoToFolderField(text: Settings.lastGoToFolderPath, base: base)
+        let alert = NSAlert()
+        alert.messageText = "Go to Folder"
+        alert.informativeText = "Type a path such as ~/Library or /usr/local. Tab completes names."
+        alert.addButton(withTitle: "Go")
+        alert.addButton(withTitle: "Cancel")
+        alert.accessoryView = field
+
+        present(alert) { [weak self] response in
+            guard let self, response == .alertFirstButtonReturn else { return }
+            let text = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { return }
+            guard let url = GoToFolder.resolve(text, relativeTo: base) else {
+                // After this sheet has closed, so the error can take its place.
+                DispatchQueue.main.async {
+                    let missing = NSAlert()
+                    missing.messageText = "The folder “\(text)” can’t be found."
+                    self.present(missing)
+                }
+                return
+            }
+            Settings.lastGoToFolderPath = text
+            self.go(to: url)
+        }
+        alert.window.makeFirstResponder(field)
+        field.currentEditor()?.selectAll(nil)
+    }
+
+    private func go(to url: URL) {
+        if FileNode(url: url).isDirectory {
+            isFolderMode ? showList(url) : setRoot(url)
+        } else {
+            let folder = url.deletingLastPathComponent()
+            isFolderMode ? showList(folder, selecting: [url]) : setRoot(folder, selecting: [url])
+        }
+        view.window?.makeFirstResponder(primaryView)
+    }
+
     private func addToSidebar(_ nodes: [FileNode]) {
         let folders = nodes.filter(\.isDirectory).map(\.url)
         guard !folders.isEmpty else { NSSound.beep(); return }
@@ -912,6 +960,22 @@ final class BrowserViewController: NSViewController {
 
     private func newTextFile(in folder: FileNode) {
         createAndRename { try FileOperations.createTextFile(in: folder.url) }
+    }
+
+    /// Moves `nodes` into a new folder beside the first of them and asks for its name.
+    private func newFolder(with nodes: [FileNode]) {
+        guard let first = nodes.first else { NSSound.beep(); return }
+        let folder = first.url.deletingLastPathComponent()
+        guard !nodes.contains(where: { FileOperations.url(folder, isInside: $0.url) }) else { NSSound.beep(); return }
+        createAndRename { try FileOperations.createFolder(containing: nodes.map(\.url), in: folder) }
+    }
+
+    private func compress(_ nodes: [FileNode]) {
+        guard let first = nodes.first else { return }
+        FileOperations.compress(nodes.map(\.url), into: first.url.deletingLastPathComponent()) { [weak self] archive, error in
+            if let error { self?.showError(error) }
+            if let archive { self?.select([archive]) }
+        }
     }
 
     /// Creates an item, selects it and asks for its name, as Finder does with a new folder.
@@ -1256,6 +1320,8 @@ final class BrowserViewController: NSViewController {
             moveToTrash(nodes)
         case (kVK_ANSI_N, [.command, .shift]):
             newFolder(in: focusedDirectory)
+        case (kVK_ANSI_N, [.command, .control]):
+            newFolder(with: nodes)
         case (kVK_ANSI_C, .command):
             copyToPasteboard(nodes)
         case (kVK_ANSI_X, .command):
@@ -1287,7 +1353,7 @@ final class BrowserViewController: NSViewController {
     }
 
     /// ⌘1 / ⌘2 / ⌘3 switch between icon, list and column view, as in Finder; ⌘T, ⌘W (with 2+ tabs),
-    /// ⌃Tab / ⌃⇧Tab and ⇧⌘] / ⇧⌘[ manage tabs.
+    /// ⌃Tab / ⌃⇧Tab and ⇧⌘] / ⇧⌘[ manage tabs; ⇧⌘G (or ⌃⇧G) opens Go to Folder.
     private func handleWindowKey(_ event: NSEvent) -> Bool {
         switch (Int(event.keyCode), event.modifierFlags.userModifiers) {
         case (kVK_ANSI_1, .command):
@@ -1304,6 +1370,8 @@ final class BrowserViewController: NSViewController {
             goBack()  // non-US layouts, where "[" is not on the US key
         case _ where event.modifierFlags.userModifiers == .command && event.charactersIgnoringModifiers == "]":
             goForward()
+        case (kVK_ANSI_G, [.command, .shift]), (kVK_ANSI_G, [.control, .shift]):
+            showGoToFolder()
         case (kVK_ANSI_T, .command):
             newTab()
         case (kVK_ANSI_W, .command):
@@ -1510,6 +1578,9 @@ extension BrowserViewController: NSMenuDelegate {
         if !menuNodes.isEmpty {
             let nodes = menuNodes
             let subject = nodes.count == 1 ? "“\(nodes[0].name)”" : "\(nodes.count) Items"
+            addItem(to: menu, "New Folder with Selection (\(nodes.count == 1 ? "1 Item" : "\(nodes.count) Items"))",
+                    #selector(menuNewFolderWithSelection))
+            menu.addItem(.separator())
             addItem(to: menu, "Open", #selector(menuOpen))
             if nodes.contains(where: \.isDirectory) {
                 addItem(to: menu, "Open in New Tab", #selector(menuOpenInNewTab))
@@ -1527,6 +1598,7 @@ extension BrowserViewController: NSMenuDelegate {
             if nodes.contains(where: \.isDirectory) {
                 addItem(to: menu, "Add to Sidebar", #selector(menuAddToSidebar))
             }
+            addItem(to: menu, "Compress \(subject)", #selector(menuCompress))
             addItem(to: menu, "Duplicate", #selector(menuDuplicate))
             if let convert = convertImageItem(for: nodes) { menu.addItem(convert) }
             if nodes.count == 1 { addItem(to: menu, "Rename…", #selector(menuRename)) }
@@ -1665,6 +1737,9 @@ extension BrowserViewController: NSMenuDelegate {
     @objc private func menuNewFolder() {
         if let folder = menuFolder { newFolder(in: folder) }
     }
+
+    @objc private func menuNewFolderWithSelection() { newFolder(with: menuNodes) }
+    @objc private func menuCompress() { compress(menuNodes) }
 
     @objc private func menuNewTextFile() {
         if let folder = menuFolder { newTextFile(in: folder) }

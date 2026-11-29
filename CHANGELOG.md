@@ -6,6 +6,13 @@ Add entries under **Unreleased** as you work, then run `scripts/bump-version.sh 
 
 ## [Unreleased]
 
+## [1.13.0] — 2026-11-29
+
+### Added
+- *Compress* in the right-click menu zips the selected items as Finder does: “Name.zip” for one item, “Archive.zip” for several.
+- *New Folder with Selection* at the top of the right-click menu, and ⌃⌘N, moves the selected items into a new folder and lets you name it.
+- *Go to Folder* (⇧⌘G or ⌃⇧G, or the arrow button in the toolbar) opens any path you type, such as `~/Library` or `/usr/local`. Tab completes names, and the last path is offered again next time. A file's path opens its folder with the file selected.
+
 ## [1.12.0] — 2026-11-24
 
 ### Added

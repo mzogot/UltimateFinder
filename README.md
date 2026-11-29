@@ -91,7 +91,8 @@ Press <kbd>⌘</kbd> <kbd>U</kbd> for two browsers side by side, then drag files
 - **Quick Look** with <kbd>Space</kbd>; the arrow keys keep browsing while it's open.
 - **Copy Name**, **Copy Name Without Extension** and **Copy Path**, for one item or several.
 - **Keep Folders on Top** in every sort order and direction.
-- **New Folder**, **New Text File**, **Duplicate**, **Rename**, **Move to Trash**, **Share**, **Open With** and **Open in Terminal**.
+- **New Folder**, **New Folder with Selection**, **New Text File**, **Compress**, **Duplicate**, **Rename**, **Move to Trash**, **Share**, **Open With** and **Open in Terminal**.
+- **Go to Folder** (<kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>G</kbd>, or the arrow button in the toolbar): type a path such as `~/Library`, with <kbd>Tab</kbd> to complete names.
 - **Hidden files** toggle, **Reveal in Finder**, and **Launch at Login**.
 - **Mouse and trackpad:** back/forward mouse buttons and page swipes work as they do in Finder.
 
@@ -120,6 +121,8 @@ UltimateFinder lives in the menu bar, with no Dock icon. The menu-bar icon lets 
 | Parent folder | <kbd>⌘</kbd> <kbd>↑</kbd> |
 | Rename | <kbd>Return</kbd>, or click the name of the selected item |
 | New folder | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>N</kbd> |
+| New folder with selection | <kbd>⌃</kbd> <kbd>⌘</kbd> <kbd>N</kbd> |
+| Go to Folder | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>G</kbd> or <kbd>⌃</kbd> <kbd>⇧</kbd> <kbd>G</kbd> |
 | Cut / copy / paste | <kbd>⌘</kbd> <kbd>X</kbd> / <kbd>⌘</kbd> <kbd>C</kbd> / <kbd>⌘</kbd> <kbd>V</kbd> |
 | Move here | <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>V</kbd> |
 | Copy path | <kbd>⌥</kbd> <kbd>⌘</kbd> <kbd>C</kbd> |

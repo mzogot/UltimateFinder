@@ -82,6 +82,12 @@ enum Settings {
         set { defaults.set(newValue, forKey: "foldersOnTop") }
     }
 
+    /// The last path Go to Folder opened, offered again next time as Finder does.
+    static var lastGoToFolderPath: String {
+        get { defaults.string(forKey: "lastGoToFolderPath") ?? "" }
+        set { defaults.set(newValue, forKey: "lastGoToFolderPath") }
+    }
+
     enum ViewMode: String {
         case icons, list, columns
     }

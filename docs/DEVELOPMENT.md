@@ -94,7 +94,8 @@ Sources/UltimateFinder/
   FileIconController.swift       icon view (NSCollectionView grid); FolderView protocol shared with list view
   RenameField.swift              inline rename field laid over an item's name
   DirectoryWatcher.swift         kqueue watcher for the visible columns
-  FileOperations.swift           Finder-style copy/move/unique names, new folder/text file, color-label tags
+  FileOperations.swift           Finder-style copy/move/unique names, new folder/text file, compress, color-label tags
+  GoToFolder.swift               Go to Folder (⇧⌘G): path resolution and Tab completion
   ImageConverter.swift           Convert Image: JPEG/PNG via ImageIO, WebP via libwebp
   Settings.swift                 UserDefaults-backed settings, hotkey presets
 ```

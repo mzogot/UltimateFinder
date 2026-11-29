@@ -98,6 +98,73 @@ enum FileOperations {
         return url
     }
 
+    /// Finder's "New Folder with Selection": a "New Folder With Items" in `folder`, holding `sources`.
+    static func createFolder(containing sources: [URL], in folder: URL) throws -> URL {
+        let url = unusedURL(named: "New Folder With Items", in: folder)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+        for source in sources {
+            try moveExclusively(source, to: url.appendingPathComponent(source.lastPathComponent))
+        }
+        return url
+    }
+
+    /// Zips `sources` into `folder` the way Finder's Compress does: "Name.zip" for one item,
+    /// "Archive.zip" for several. ditto keeps extended attributes and resource forks in the
+    /// `__MACOSX` layout Archive Utility uses.
+    static func compress(_ sources: [URL], into folder: URL, completion: @escaping (URL?, Error?) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let fm = FileManager.default
+            var result: URL?
+            var failure: Error?
+            // Everything is built in a scratch folder on the same volume, then moved into place
+            // without replacing anything that appeared under the archive's name meanwhile.
+            let staging = (try? fm.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: folder, create: true))
+                ?? fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            do {
+                try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+                var source = sources[0]
+                var name = source.lastPathComponent + ".zip"
+                if sources.count > 1 {
+                    // ditto archives a single item, so several go into an "Archive" folder first (clones on APFS).
+                    source = staging.appendingPathComponent("Archive", isDirectory: true)
+                    name = "Archive.zip"
+                    try fm.createDirectory(at: source, withIntermediateDirectories: false)
+                    for item in sources {
+                        try fm.copyItem(at: item, to: source.appendingPathComponent(item.lastPathComponent))
+                    }
+                }
+                let zip = staging.appendingPathComponent(name)
+                try runDitto(["-c", "-k", "--sequesterRsrc", "--keepParent", source.path, zip.path], describing: name)
+                let destination = unusedURL(named: name, in: folder)
+                try moveExclusively(zip, to: destination)
+                result = destination
+            } catch {
+                failure = error
+            }
+            try? fm.removeItem(at: staging)
+            DispatchQueue.main.async { completion(result, failure) }
+        }
+    }
+
+    private static func runDitto(_ arguments: [String], describing name: String) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        process.arguments = arguments
+        let errors = Pipe()
+        process.standardError = errors
+        process.standardOutput = FileHandle.nullDevice
+        try process.run()
+        let output = errors.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            let reason = String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            throw NSError(domain: NSCocoaErrorDomain, code: NSFileWriteUnknownError, userInfo: [
+                NSLocalizedDescriptionKey: "“\(name)” couldn’t be created.",
+                NSLocalizedRecoverySuggestionErrorKey: reason.isEmpty ? "ditto exited with status \(process.terminationStatus)." : reason,
+            ])
+        }
+    }
+
     /// A blank rich-text document, which opens in TextEdit by default.
     static func createTextFile(in folder: URL) throws -> URL {
         let url = unusedURL(named: "untitled.rtf", in: folder)
